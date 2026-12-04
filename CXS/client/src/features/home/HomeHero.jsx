@@ -1,14 +1,37 @@
-import { useRef } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
 
+
 import Button from "../../ui/Button";
-import Glass3D from "../../ui/Glass3D";
 import { Chapter } from "../../ui/SectionHead";
 import { EASE, SplitTitle, imageProps, usePointerParallax } from "../../ui/motion";
 import { pageMedia } from "../../config/media";
 import { services } from "../services/servicesData";
+
+
+/* three.js is heavy, so it loads as its own chunk and only on capable devices */
+const Glass3D = lazy(() => import("../../ui/Glass3D"));
+
+
+/* The 3D scene is skipped on phones, data-saver mode and low-power devices */
+const MIN_3D_WIDTH = 768;
+const MIN_3D_CORES = 5; // 4 cores or fewer: skip
+
+function canRun3D() {
+  if (typeof window === "undefined") return false;
+  if (window.innerWidth < MIN_3D_WIDTH) return false;
+
+
+  const nav = window.navigator;
+  if (nav.connection && nav.connection.saveData) return false;
+  if (nav.hardwareConcurrency && nav.hardwareConcurrency < MIN_3D_CORES) return false;
+
+
+  return true;
+}
+
 
 /* Short labels for the floating capability chips */
 const chips = [
@@ -19,10 +42,12 @@ const chips = [
   { slug: "talent-augmentation-delivery-support", label: "Talent & Delivery", depth: 1.1, top: "90%", left: "26%" },
 ];
 
+
 function FloatingChip({ chip, index }) {
   const service = services.find((s) => s.slug === chip.slug);
   const Icon = service?.icon;
   const { x, y } = usePointerParallax(chip.depth * 18);
+
 
   return (
     <motion.div
@@ -45,16 +70,20 @@ function FloatingChip({ chip, index }) {
   );
 }
 
+
 export default function HomeHero() {
   const ref = useRef(null);
   const reduce = useReducedMotion();
+  const [show3D] = useState(canRun3D);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
+
 
   /* Camera-style dolly: image pushes in and drifts while the copy lifts away */
   const scale = useTransform(scrollYProgress, [0, 1], [1.02, 1.36]);
   const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "14%"]);
   const copyY = useTransform(scrollYProgress, [0, 1], [0, -120]);
   const copyOpacity = useTransform(scrollYProgress, [0, 0.65], [1, 0]);
+
 
   return (
     <section ref={ref} className="home-hero" data-tone="dark" data-scene-root id="top">
@@ -64,7 +93,13 @@ export default function HomeHero() {
       <div className="home-hero__shade" aria-hidden="true" />
       <div className="page-hero__fade" aria-hidden="true" />
 
-      <Glass3D preset="hero" delay={2000} />
+
+      {show3D && (
+        <Suspense fallback={null}>
+          <Glass3D preset="hero" delay={2000} />
+        </Suspense>
+      )}
+
 
       <div className="container home-hero__grid">
         <motion.div className="home-hero__copy" style={reduce ? undefined : { y: copyY, opacity: copyOpacity }}>
@@ -76,6 +111,7 @@ export default function HomeHero() {
             <Chapter>Technology · Creative · Delivery</Chapter>
           </motion.div>
 
+
           <SplitTitle
             as="h1"
             text="Technology and Creative Capability|*Built Around Your Business*"
@@ -83,6 +119,7 @@ export default function HomeHero() {
             delay={0.3}
             stagger={0.06}
           />
+
 
           <motion.p
             className="home-hero__lead"
@@ -94,6 +131,7 @@ export default function HomeHero() {
             teams bring together software, AI, data, cybersecurity, brand growth, creative
             production, and specialist delivery support under one accountable engagement.
           </motion.p>
+
 
           <motion.div
             className="btn-row"
@@ -110,12 +148,14 @@ export default function HomeHero() {
           </motion.div>
         </motion.div>
 
+
         <div className="home-hero__chips" aria-label="Service areas">
           {chips.map((chip, index) => (
             <FloatingChip key={chip.slug} chip={chip} index={index} />
           ))}
         </div>
       </div>
+
 
       <motion.div
         className="home-hero__cue"
