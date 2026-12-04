@@ -8,26 +8,18 @@ export const legalPages = {
 
     title: "Privacy Policy",
 
-    updated: "Pending final legal review",
+    updated: "",
 
     intro:
       "Read how CyberX Soft collects, uses, protects, retains, and shares personal information submitted through this website and its business interactions.",
 
     sections: [
       {
-        title: "Important Notice",
-
-        paragraphs: [
-          "This Privacy Policy is a practical website baseline and remains subject to final legal review. The website operator's legal name, registration details, jurisdiction, retention schedule, data-processing arrangements, analytics tools, advertising tools, and cross-border processing arrangements must be confirmed before final publication.",
-        ],
-      },
-
-      {
         title: "Who Operates This Website",
 
         paragraphs: [
-          "The full legal name, registered address, registration details, tax information, and relationship between the website operator and the CyberX Soft brand are pending confirmation.",
-          "Privacy enquiries may currently be sent to info@cyberxsoft.net.",
+          "This website is operated by CyberX Soft.",
+          "Privacy enquiries may be sent to info@cyberxsoft.net.",
         ],
       },
 
@@ -157,7 +149,6 @@ export const legalPages = {
 
         paragraphs: [
           "Personal information should be retained only for as long as reasonably required for the purpose for which it was collected, contractual and support requirements, dispute management, security, record keeping, and applicable legal obligations.",
-          "The final retention schedule, including the retention period for website enquiries, is pending confirmation and should be documented before final publication of this policy.",
         ],
       },
 
@@ -184,7 +175,7 @@ export const legalPages = {
 
         paragraphs: [
           "The website may use essential cookies and, where deployed with the required notice or consent, analytics, marketing, or similar technologies.",
-          "The actual providers, purposes, cookie names, durations, and consent requirements must be confirmed through a technical review before final publication. See the Cookie Policy for additional information.",
+          "See the Cookie Policy for additional information.",
         ],
       },
 
@@ -200,7 +191,7 @@ export const legalPages = {
         title: "Changes to This Policy",
 
         paragraphs: [
-          "This policy may be updated as our website, services, legal obligations, or information-handling practices change. The effective date should be updated when a legally reviewed version is published.",
+          "This policy may be updated as our website, services, legal obligations, or information-handling practices change.",
         ],
       },
 
@@ -208,7 +199,7 @@ export const legalPages = {
         title: "Contact",
 
         paragraphs: [
-          "For privacy questions or requests, contact info@cyberxsoft.net. The verified legal address of the website operator should be added after the legal operator and registration details are confirmed.",
+          "For privacy questions or requests, contact info@cyberxsoft.net.",
         ],
       },
     ],
@@ -223,20 +214,12 @@ export const legalPages = {
 
     title: "Terms & Conditions",
 
-    updated: "Pending final legal review",
+    updated: "",
 
     intro:
       "Review the terms governing use of the CyberX Soft website, its content, enquiries, links, intellectual property, and limitations of liability.",
 
     sections: [
-      {
-        title: "Important Notice",
-
-        paragraphs: [
-          "These Terms & Conditions are a practical website baseline and remain subject to legal review. The website operator's legal identity, registered address, jurisdiction, governing law, dispute process, and other legal details must be confirmed before final publication.",
-        ],
-      },
-
       {
         title: "Use of This Website",
 
@@ -250,7 +233,7 @@ export const legalPages = {
         title: "Website Operator",
 
         paragraphs: [
-          "The website operator's full legal name, registered address, registration details, tax information, and relationship to the CyberX Soft brand are pending confirmation and should be inserted following legal review.",
+          "This website is operated by CyberX Soft. Questions about these terms may be sent to info@cyberxsoft.net.",
         ],
       },
 
@@ -322,7 +305,6 @@ export const legalPages = {
 
         paragraphs: [
           "To the extent permitted by applicable law, the website operator should not be responsible for indirect, incidental, consequential, or special loss arising from use of, inability to use, or reliance on this website.",
-          "The final limitation-of-liability wording must be reviewed against the applicable governing law before publication.",
         ],
       },
 
@@ -338,15 +320,7 @@ export const legalPages = {
         title: "Changes",
 
         paragraphs: [
-          "These terms may be updated from time to time. The effective date should be updated when a legally reviewed version is published.",
-        ],
-      },
-
-      {
-        title: "Governing Law and Disputes",
-
-        paragraphs: [
-          "The governing law, courts, and any required dispute-resolution process remain pending legal confirmation and must be added before these Terms & Conditions are finalized.",
+          "These terms may be updated from time to time.",
         ],
       },
 
@@ -354,7 +328,7 @@ export const legalPages = {
         title: "Contact",
 
         paragraphs: [
-          "Questions about these terms may be sent to info@cyberxsoft.net. The verified legal address of the website operator should be added after the operator details are confirmed.",
+          "Questions about these terms may be sent to info@cyberxsoft.net.",
         ],
       },
     ],
@@ -369,21 +343,12 @@ export const legalPages = {
 
     title: "Cookie Policy",
 
-    updated: "Pending technical and legal review",
+    updated: "",
 
     intro:
       "Learn what cookies and similar technologies the CyberX Soft website uses, why they are used, and how visitors can manage their choices.",
 
     sections: [
-      {
-        title: "Important Notice",
-
-        paragraphs: [
-          "The final Cookie Policy must match the technologies actually deployed on the website.",
-          "A technical cookie scan and review of the website's consent platform, analytics tools, advertising tools, embedded media, and third-party services should be completed before final publication.",
-        ],
-      },
-
       {
         title: "What Cookies Are",
 
@@ -406,16 +371,6 @@ export const legalPages = {
 
         paragraphs: [
           "If analytics tools are deployed, and where required notice or consent has been obtained, they may help us understand visits, page use, traffic sources, device types, and website performance.",
-          "The actual analytics providers, cookie names, purposes, and durations are pending technical confirmation.",
-        ],
-      },
-
-      {
-        title: "Marketing Technologies",
-
-        paragraphs: [
-          "Marketing or advertising technologies should only be described here if they are actually deployed on the website.",
-          "Where used, appropriate notice, consent controls, provider information, purposes, and durations should be documented before publication.",
         ],
       },
 
@@ -424,7 +379,7 @@ export const legalPages = {
 
         paragraphs: [
           "Maps, videos, social content, chat services, scheduling tools, or other embedded features may use third-party technologies.",
-          "Only services actually deployed on the website should be listed in the final policy.",
+          "Some pages embed videos from YouTube, which may set its own cookies or similar technologies when a video is played.",
         ],
       },
 
@@ -434,14 +389,6 @@ export const legalPages = {
         paragraphs: [
           "Where the website provides a cookie-preference control, visitors can use it to manage available choices.",
           "Visitors can also manage cookies through browser settings, although blocking some technologies may affect website functionality.",
-        ],
-      },
-
-      {
-        title: "Cookie Register",
-
-        paragraphs: [
-          "Before final publication, a current technical scan should be completed and a cookie register prepared containing the technology or cookie name, provider, purpose, category, and duration.",
         ],
       },
 
@@ -465,7 +412,7 @@ export const legalPages = {
 
     title: "Disclaimer",
 
-    updated: "Pending final legal review",
+    updated: "",
 
     intro:
       "Read important limitations concerning the information, examples, results, links, and technology content published on the CyberX Soft website.",
