@@ -14,7 +14,9 @@ import {
   useTransform,
 } from "motion/react";
 
+
 export const EASE = [0.22, 1, 0.36, 1];
+
 
 /* -----------------------------------------------------
    Media query as an external store (no effect/setState)
@@ -31,10 +33,12 @@ export function useMediaQuery(query) {
   );
 }
 
+
 /* -----------------------------------------------------
    Shared pointer position (-1..1) for parallax layers
 ----------------------------------------------------- */
 const pointer = { x: null, y: null, ready: false };
+
 
 function ensurePointer() {
   if (pointer.ready || typeof window === "undefined") return;
@@ -51,12 +55,14 @@ function ensurePointer() {
   );
 }
 
+
 export function usePointerParallax(strength = 1, spring = { stiffness: 70, damping: 20, mass: 0.6 }) {
   ensurePointer();
   const x = useSpring(useTransform(pointer.x, (v) => v * strength), spring);
   const y = useSpring(useTransform(pointer.y, (v) => v * strength), spring);
   return { x, y };
 }
+
 
 /* -----------------------------------------------------
    Reveal — fade / rise / de-blur when entering view
@@ -74,6 +80,7 @@ export function Reveal({
 }) {
   const reduce = useReducedMotion();
   const Tag = motion[as] || motion.div;
+
 
   return (
     <Tag
@@ -93,10 +100,12 @@ export function Reveal({
   );
 }
 
+
 const groupVariants = (stagger, delay) => ({
   hidden: {},
   show: { transition: { staggerChildren: stagger, delayChildren: delay } },
 });
+
 
 const itemVariants = (y, blur) => ({
   hidden: { opacity: 0, y, filter: blur ? `blur(${blur}px)` : "none" },
@@ -107,6 +116,7 @@ const itemVariants = (y, blur) => ({
     transition: { duration: 0.9, ease: EASE },
   },
 });
+
 
 export function Stagger({
   as = "div",
@@ -119,6 +129,7 @@ export function Stagger({
 }) {
   const reduce = useReducedMotion();
   const Tag = motion[as] || motion.div;
+
 
   return (
     <Tag
@@ -134,6 +145,7 @@ export function Stagger({
   );
 }
 
+
 export function Item({ as = "div", y = 26, blur = 5, className, children, ...rest }) {
   const Tag = motion[as] || motion.div;
   return (
@@ -142,6 +154,7 @@ export function Item({ as = "div", y = 26, blur = 5, className, children, ...res
     </Tag>
   );
 }
+
 
 /* -----------------------------------------------------
    SplitTitle — word-by-word mask reveal
@@ -166,9 +179,11 @@ export function parseEmphasis(text) {
   return words;
 }
 
+
 export function plainText(text) {
   return String(text).replace(/\*/g, "").replace(/\|/g, " ");
 }
+
 
 export function SplitTitle({
   as: Tag = "h2",
@@ -180,6 +195,7 @@ export function SplitTitle({
 }) {
   const reduce = useReducedMotion();
   const words = useMemo(() => parseEmphasis(text), [text]);
+
 
   return (
     <Tag className={`split ${className || ""}`} id={id} aria-label={plainText(text)}>
@@ -218,35 +234,62 @@ export function SplitTitle({
   );
 }
 
+
 /* -----------------------------------------------------
    Picture helpers (Smart Cloudinary CDN Connected)
+
+   Every request now carries a width limit and a quality setting, so
+   Cloudinary never serves a heavier file than the page needs.
+   Photos use q_70 (raise to q_80 if anything looks soft).
 ----------------------------------------------------- */
-const USE_CLOUDINARY = true; 
-const CLOUDINARY_BASE = "https://res.cloudinary.com/uao8z2fi/image/upload/f_auto,q_auto";
+const USE_CLOUDINARY = true;
+const CLOUDINARY_ROOT = "https://res.cloudinary.com/uao8z2fi/image/upload";
+const cl = (width, quality = "q_70") =>
+  `${CLOUDINARY_ROOT}/f_auto,${quality},c_limit,w_${width}`;
+
 
 export function imageProps(name, { sizes = "100vw", eager = false } = {}) {
   if (!name) return {};
 
+
   // Clean the file path (removes /images/ or /logos/)
   const cleanName = String(name).replace(/^\/?(images|logos)\//, "");
-  
+
+
   // Check if file is a PNG logo or standard WebP image
   const hasExtension = /\.(png|jpg|jpeg|svg|webp)$/i.test(cleanName);
   const baseName = hasExtension ? cleanName.replace(/\.[^/.]+$/, "") : cleanName;
   const ext = hasExtension ? cleanName.match(/\.[^/.]+$/)[0] : ".webp";
 
+
   if (USE_CLOUDINARY) {
+    // Logos (files with an extension): small limit. SVG is left untouched.
+    if (hasExtension) {
+      const logoBase = /^\.svg$/i.test(ext)
+        ? `${CLOUDINARY_ROOT}/f_auto,q_auto`
+        : cl(800, "q_auto");
+
+      return {
+        src: `${logoBase}/${baseName}${ext}`,
+        srcSet: undefined, // Logos don't need srcSet
+        sizes: undefined,
+        loading: eager ? "eager" : "lazy",
+        decoding: "async",
+        fetchPriority: eager ? "high" : "auto",
+      };
+    }
+
+
     return {
-      src: `${CLOUDINARY_BASE}/${baseName}${ext}`,
-      srcSet: hasExtension 
-        ? undefined // Logos don't need srcSet
-        : `${CLOUDINARY_BASE}/${baseName}-sm.webp 960w, ${CLOUDINARY_BASE}/${baseName}.webp 1920w`,
-      sizes: hasExtension ? undefined : sizes,
+      src: `${cl(1920)}/${baseName}${ext}`,
+      srcSet: `${cl(960)}/${baseName}-sm.webp 960w, ${cl(1920)}/${baseName}.webp 1920w`,
+      sizes,
       loading: eager ? "eager" : "lazy",
       decoding: "async",
       fetchPriority: eager ? "high" : "auto",
     };
   }
+
 
   // Local fallback
   return {
@@ -256,6 +299,7 @@ export function imageProps(name, { sizes = "100vw", eager = false } = {}) {
     decoding: "async",
   };
 }
+
 
 /* Image that drifts as the page scrolls */
 export function ParallaxMedia({
@@ -280,6 +324,7 @@ export function ParallaxMedia({
     reduce ? ["0%", "0%"] : [`${-speed * 100}%`, `${speed * 100}%`],
   );
 
+
   return (
     <div ref={ref} className={`media ${className}`}>
       <motion.img
@@ -290,6 +335,7 @@ export function ParallaxMedia({
     </div>
   );
 }
+
 
 /* Frame that “opens” (clip-path) while it scrolls into view */
 export function WindowReveal({ children, className = "", from = 8 }) {
@@ -308,6 +354,7 @@ export function WindowReveal({ children, className = "", from = 8 }) {
     ],
   );
 
+
   return (
     <motion.div
       ref={ref}
@@ -318,6 +365,7 @@ export function WindowReveal({ children, className = "", from = 8 }) {
     </motion.div>
   );
 }
+
 
 /* -----------------------------------------------------
    Magnetic wrapper — element leans toward the pointer
@@ -330,6 +378,7 @@ export function Magnetic({ children, strength = 0.28, className }) {
   const sy = useSpring(y, { stiffness: 220, damping: 18, mass: 0.4 });
   const ref = useRef(null);
 
+
   const onMove = (event) => {
     if (reduce || !ref.current) return;
     const rect = ref.current.getBoundingClientRect();
@@ -337,10 +386,12 @@ export function Magnetic({ children, strength = 0.28, className }) {
     y.set((event.clientY - (rect.top + rect.height / 2)) * strength);
   };
 
+
   const onLeave = () => {
     x.set(0);
     y.set(0);
   };
+
 
   return (
     <motion.span
@@ -355,6 +406,7 @@ export function Magnetic({ children, strength = 0.28, className }) {
   );
 }
 
+
 /* -----------------------------------------------------
    3D tilt card with moving glare
 ----------------------------------------------------- */
@@ -367,6 +419,7 @@ export function TiltCard({ children, className = "", max = 8, as = "div", ...res
   const sry = useSpring(ry, { stiffness: 160, damping: 16 });
   const ref = useRef(null);
 
+
   const onMove = (event) => {
     if (reduce || !ref.current) return;
     const rect = ref.current.getBoundingClientRect();
@@ -376,10 +429,12 @@ export function TiltCard({ children, className = "", max = 8, as = "div", ...res
     rx.set(-py * max * 2);
   };
 
+
   const onLeave = () => {
     rx.set(0);
     ry.set(0);
   };
+
 
   return (
     <Tag
