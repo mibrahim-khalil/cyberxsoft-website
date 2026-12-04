@@ -3,12 +3,15 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, CheckCircle2, MapPin, Send } from "lucide-react";
 
+
 import Button from "../../ui/Button";
 import { EASE } from "../../ui/motion";
 import { services } from "../services/servicesData";
 import { detectSource } from "./leadSource";
 
+
 import "./contactSource.css";
+
 
 const makeInitial = (service = "") => ({
   fullName: "",
@@ -22,7 +25,9 @@ const makeInitial = (service = "") => ({
   website: "", // spam trap: real visitors never see or fill this
 });
 
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 
 const serviceOptions = [
   ...services.map((service) => ({
@@ -35,6 +40,7 @@ const serviceOptions = [
   { value: "not-sure-yet", label: "Not sure yet" },
 ];
 
+
 const methods = [
   { value: "", label: "No preference" },
   { value: "email", label: "Email" },
@@ -42,6 +48,8 @@ const methods = [
   { value: "whatsapp", label: "WhatsApp" },
 ];
 
+
+/* The keys are added in the same order the fields appear on the page */
 function validate(values) {
   const errors = {};
   if (values.fullName.trim().length < 2) errors.fullName = "Please enter your full name.";
@@ -52,6 +60,7 @@ function validate(values) {
   if (!values.privacyConsent) errors.privacyConsent = "Please accept the privacy consent to continue.";
   return errors;
 }
+
 
 function Field({ id, label, required, error, hint, children }) {
   return (
@@ -71,21 +80,26 @@ function Field({ id, label, required, error, hint, children }) {
   );
 }
 
+
 export default function ContactForm() {
   const [params] = useSearchParams();
   // Worked out once, when the form first appears
   const [source] = useState(() => detectSource(params.get("service")));
+
 
   const [values, setValues] = useState(() => makeInitial(source.serviceSlug));
   const [touched, setTouched] = useState({});
   const [status, setStatus] = useState("idle"); // idle | sending | success
   const [serverError, setServerError] = useState("");
 
+
   const errors = validate(values);
+
 
   const set = (name, value) => setValues((current) => ({ ...current, [name]: value }));
   const blur = (name) => setTouched((current) => ({ ...current, [name]: true }));
   const show = (name) => (touched[name] ? errors[name] : undefined);
+
 
   const bind = (name) => ({
     id: name,
@@ -97,24 +111,30 @@ export default function ContactForm() {
     "aria-describedby": show(name) ? `${name}-error` : undefined,
   });
 
+
   const submit = async (event) => {
     event.preventDefault();
     setServerError("");
 
-    if (Object.keys(errors).length > 0) {
+
+    const errorKeys = Object.keys(errors);
+    if (errorKeys.length > 0) {
       setTouched({ fullName: true, workEmail: true, phone: true, message: true, privacyConsent: true });
-      const first = document.querySelector(".field--error input, .field--error textarea, .field--error .consent");
-      first?.focus?.();
+      // Each field's id matches its key, so move focus straight to the first one that failed.
+      document.getElementById(errorKeys[0])?.focus();
       return;
     }
 
+
     setStatus("sending");
+
 
     try {
       const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
       if (!apiBase) {
         throw new Error("The contact form is temporarily unavailable. Please email info@cyberxsoft.net.");
       }
+
 
       const response = await fetch(`${apiBase}/api/contact`, {
         method: "POST",
@@ -132,6 +152,7 @@ export default function ContactForm() {
         }),
       });
 
+
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.message || "Unable to submit your enquiry. Please try again.");
@@ -141,6 +162,7 @@ export default function ContactForm() {
       if (result.success !== true) {
         throw new Error("We could not confirm your enquiry was received. Please try again, or email info@cyberxsoft.net.");
       }
+
 
       setStatus("success");
       setValues(makeInitial(source.serviceSlug));
@@ -155,6 +177,7 @@ export default function ContactForm() {
       setStatus("idle");
     }
   };
+
 
   return (
     <div className="contact-form glass">
@@ -195,6 +218,7 @@ export default function ContactForm() {
               <p>Tell us what you need help with. We aim to respond within one business day.</p>
             </header>
 
+
             <div className="contact-form__trap" aria-hidden="true">
               <label htmlFor="website">Leave this field empty</label>
               <input
@@ -208,23 +232,28 @@ export default function ContactForm() {
               />
             </div>
 
+
             <div className="contact-form__grid">
               <Field id="fullName" label="Full name" required error={show("fullName")}>
                 <input type="text" placeholder="Your full name" autoComplete="name" maxLength={100} {...bind("fullName")} />
               </Field>
 
+
               <Field id="workEmail" label="Work email" required error={show("workEmail")}>
                 <input type="email" placeholder="you@company.com" autoComplete="email" maxLength={150} {...bind("workEmail")} />
               </Field>
+
 
               <Field id="company" label="Company or organization">
                 <input type="text" placeholder="Company name" autoComplete="organization" maxLength={150} {...bind("company")} />
               </Field>
 
+
               <Field id="phone" label="Phone or WhatsApp" error={show("phone")}>
                 <input type="tel" placeholder="+92 300 0000000" autoComplete="tel" maxLength={50} {...bind("phone")} />
               </Field>
             </div>
+
 
             <div className="contact-source">
               <span className="contact-source__icon" aria-hidden="true">
@@ -235,6 +264,7 @@ export default function ContactForm() {
                 <strong>{source.label}</strong>
               </div>
             </div>
+
 
             <fieldset className="choice">
               <legend>Service of interest</legend>
@@ -257,6 +287,7 @@ export default function ContactForm() {
               </div>
             </fieldset>
 
+
             <Field
               id="message"
               label="What would you like to achieve?"
@@ -271,6 +302,7 @@ export default function ContactForm() {
                 {...bind("message")}
               />
             </Field>
+
 
             <fieldset className="choice">
               <legend>Preferred contact method</legend>
@@ -305,6 +337,7 @@ export default function ContactForm() {
               </div>
             </fieldset>
 
+
             <div className={`consent ${show("privacyConsent") ? "consent--error" : ""}`}>
               <input
                 id="privacyConsent"
@@ -312,6 +345,8 @@ export default function ContactForm() {
                 checked={values.privacyConsent}
                 onChange={(event) => set("privacyConsent", event.target.checked)}
                 onBlur={() => blur("privacyConsent")}
+                aria-invalid={Boolean(show("privacyConsent"))}
+                aria-describedby={show("privacyConsent") ? "privacyConsent-error" : undefined}
               />
               <label htmlFor="privacyConsent">
                 I agree to CyberX Soft using the information I provide to respond to my enquiry, as
@@ -323,16 +358,18 @@ export default function ContactForm() {
               </label>
             </div>
             {show("privacyConsent") && (
-              <p className="field__msg" role="alert">
+              <p className="field__msg" id="privacyConsent-error" role="alert">
                 {errors.privacyConsent}
               </p>
             )}
+
 
             {serverError && (
               <p className="contact-form__error" role="alert">
                 {serverError}
               </p>
             )}
+
 
             <button type="submit" className="btn btn--primary contact-form__submit" disabled={status === "sending"}>
               <span>{status === "sending" ? "Sending…" : "Send enquiry"}</span>
