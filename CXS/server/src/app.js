@@ -66,6 +66,8 @@ app.use(
 
 /* =========================================
    Contact Form Rate Limit
+   (applied to POST only, so other requests
+   never use up a visitor's slots)
 ========================================= */
 
 const contactLimiter = rateLimit({
@@ -103,11 +105,8 @@ app.get("/api/health", (req, res) => {
    API Routes
 ========================================= */
 
-app.use(
-  "/api/contact",
-  contactLimiter,
-  contactRoutes
-);
+app.post("/api/contact", contactLimiter);
+app.use("/api/contact", contactRoutes);
 
 /* =========================================
    404 Handler
