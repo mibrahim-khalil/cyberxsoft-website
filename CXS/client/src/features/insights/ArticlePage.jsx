@@ -1,20 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+
 import PageHero from "../../components/PageHero";
 import Button from "../../ui/Button";
 import { insightMedia, pageMedia } from "../../config/media";
 import NotFoundPage from "../../app/NotFoundPage";
 
+
 import { Block } from "../services/ServiceBlocks";
 import { articleBySlug, isPublished, loadBody } from "./articlesData";
 
+
 import "./articles.css";
 
-function renderBlock(block, index) {
+
+/* The page hero holds the H1, so article section headings are H2 */
+function renderBlock(block, index, tableNumber) {
   switch (block.type) {
+    case "h2":
     case "h3":
-      return <h3 key={index}>{block.text}</h3>;
+      return <h2 key={index}>{block.text}</h2>;
     case "p":
       return <p key={index}>{block.text}</p>;
     case "ul":
@@ -35,7 +41,13 @@ function renderBlock(block, index) {
       );
     case "table":
       return (
-        <div className="article__table" key={index}>
+        <div
+          className="article__table"
+          key={index}
+          role="region"
+          tabIndex={0}
+          aria-label={`Table ${tableNumber}: ${block.head.filter(Boolean).join(", ")}`}
+        >
           <table>
             <thead>
               <tr>
@@ -70,12 +82,15 @@ function renderBlock(block, index) {
   }
 }
 
+
 export default function ArticlePage() {
   const { slug } = useParams();
   const article = articleBySlug[slug];
   const live = isPublished(slug);
 
+
   const [loaded, setLoaded] = useState({ slug: "", body: null });
+
 
   useEffect(() => {
     if (!live) return undefined;
@@ -88,9 +103,15 @@ export default function ArticlePage() {
     };
   }, [slug, live]);
 
+
   if (!article || !live) return <NotFoundPage />;
 
+
   const body = loaded.slug === slug ? loaded.body : null;
+
+
+  let tableCount = 0;
+
 
   return (
     <>
@@ -103,6 +124,7 @@ export default function ArticlePage() {
         position="70% 50%"
         compact
       />
+
 
       <Block tone="light" lift>
         <article className="article" data-lead={article.title}>
@@ -118,7 +140,15 @@ export default function ArticlePage() {
             )}
           </div>
 
-          {body ? body.map(renderBlock) : <div className="article__loading" />}
+
+          {body ? (
+            body.map((block, index) =>
+              renderBlock(block, index, block.type === "table" ? ++tableCount : 0)
+            )
+          ) : (
+            <div className="article__loading" />
+          )}
+
 
           <Link to="/insights" className="article__back">
             ← All insights
