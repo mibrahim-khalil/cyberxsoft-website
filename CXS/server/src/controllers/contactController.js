@@ -1,12 +1,6 @@
 const dns = require("dns");
-
-const ContactEnquiry = require(
-  "../models/ContactEnquiry"
-);
-
-const { sendEnquiryEmails } = require(
-  "../services/mailer"
-);
+const ContactEnquiry = require("../models/ContactEnquiry");
+const { sendEnquiryEmails } = require("../services/mailer");
 
 const allowedServices = [
   "brand-strategy-digital-growth",
@@ -17,21 +11,14 @@ const allowedServices = [
   "not-sure-yet",
 ];
 
-const allowedContactMethods = [
-  "",
-  "email",
-  "phone",
-  "whatsapp",
-];
+const allowedContactMethods = ["", "email", "phone", "whatsapp"];
 
-const emailPattern =
-  /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cleanText = (value) => {
   if (typeof value !== "string") {
     return "";
   }
-
   return value.trim();
 };
 
@@ -96,8 +83,10 @@ const disposableDomains = [
 ];
 
 function isDisposableEmail(domain) {
-  return disposableDomains.includes(
-    domain.toLowerCase()
+  const value = domain.toLowerCase();
+  // Matches the domain itself and any subdomain (abc.mailinator.com).
+  return disposableDomains.some(
+    (blocked) => value === blocked || value.endsWith(`.${blocked}`)
   );
 }
 
@@ -106,15 +95,17 @@ function isDisposableEmail(domain) {
 // =====================================
 
 function countLinks(text) {
-  const urlPattern =
-    /https?:\/\/[^\s]+|www\.[^\s]+/gi;
-  const matches =
-    text.match(urlPattern) || [];
+  const urlPattern = /https?:\/\/[^\s]+|www\.[^\s]+/gi;
+  const matches = text.match(urlPattern) || [];
   return matches.length;
 }
 
 // =====================================
 // SPAM LAYER 3: Spam Keyword Detector
+//
+// Business phrases that real clients use (seo service, wire transfer,
+// click here, weight loss, bitcoin investment, work from home guaranteed)
+// were removed after the pre-launch audit.
 // =====================================
 
 const spamKeywords = [
@@ -123,19 +114,15 @@ const spamKeywords = [
   "cialis",
   "lottery",
   "you have won",
-  "click here",
   "earn money fast",
   "crypto giveaway",
-  "bitcoin investment",
   "forex signals",
-  "weight loss",
   "adult content",
   "porn",
   "nude",
   "free followers",
   "free likes",
   "free subscribers",
-  "seo service",
   "buy backlinks",
   "cheap seo",
   "loan offer",
@@ -143,109 +130,133 @@ const spamKeywords = [
   "guaranteed approval",
   "no credit check",
   "make money online",
-  "work from home guaranteed",
   "get rich quick",
   "double your money",
   "investment opportunity guaranteed",
-  "wire transfer",
-  "bank transfer details",
   "western union",
 ];
 
 function hasSpamKeywords(message) {
   const lower = message.toLowerCase();
-  return spamKeywords.some((keyword) =>
-    lower.includes(keyword)
-  );
+  return spamKeywords.some((keyword) => lower.includes(keyword));
 }
 
 // =====================================
 // SPAM LAYER 4: DNS MX Record Check
 //
-// Verifies the email domain actually has
-// a real mail server. Fake domains like
-// test@asdf1234fake.com will fail this.
+// Only a clear "this domain does not exist / has no mail server"
+// answer counts as suspicious. Timeouts and other DNS problems are
+// treated as valid so a slow lookup never flags a real enquiry.
 // =====================================
 
 function verifyDomainMX(domain) {
   return new Promise((resolve) => {
     const timeout = setTimeout(() => {
-      resolve(false);
+      resolve(true);
     }, 3000); // 3 second timeout
 
     dns.resolveMx(domain, (err, addresses) => {
       clearTimeout(timeout);
-      if (err || !addresses || addresses.length === 0) {
-        resolve(false);
+      if (err) {
+        resolve(!["ENOTFOUND", "ENODATA"].includes(err.code));
       } else {
-        resolve(true);
+        resolve(Array.isArray(addresses) && addresses.length > 0);
       }
     });
   });
 }
 
 // =====================================
-// MASTER SPAM CHECK FUNCTION
+// HUMAN CHECK: Cloudflare Turnstile
 //
-// Returns { isSpam, reason }
+// Skipped when TURNSTILE_SECRET_KEY is not set
+// (for example in local development).
 // =====================================
 
-async function detectSpam(fullName, workEmail, message, company, phone) {
+const TURNSTILE_VERIFY_URL =
+  "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+async function verifyTurnstile(token, remoteIp) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) {
+    return { ok: true, skipped: true };
+  }
+
+  if (typeof token !== "string" || !token || token.length > 2048) {
+    return { ok: false, reason: "missing-token" };
+  }
+
+  try {
+    const body = new URLSearchParams({ secret, response: token });
+    if (remoteIp) {
+      body.append("remoteip", remoteIp);
+    }
+
+    const response = await fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(5000),
+    });
+    const result = await response.json();
+
+    if (!result.success) {
+      return {
+        ok: false,
+        reason: (result["error-codes"] || []).join(",") || "failed",
+      };
+    }
+
+    const expectedHost = process.env.TURNSTILE_EXPECTED_HOSTNAME;
+    if (expectedHost && result.hostname !== expectedHost) {
+      return { ok: false, reason: `hostname ${result.hostname}` };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    console.error("Turnstile verification error:", error.message);
+    return { ok: false, reason: "verify-unavailable" };
+  }
+}
+
+// =====================================
+// MASTER SPAM CHECK FUNCTION
+//
+// Returns { isSpam, reason }.
+// The result only LABELS an enquiry. It never stops the email.
+// =====================================
+
+async function detectSpam(fullName, workEmail, message) {
   const domain = workEmail.split("@")[1];
 
-  // Check 1: Disposable / temp email
   if (isDisposableEmail(domain)) {
-    return {
-      isSpam: true,
-      reason: "Disposable email domain",
-    };
+    return { isSpam: true, reason: "Disposable email domain" };
   }
 
-  // Check 2: Too many links in message
   const linkCount = countLinks(message);
   if (linkCount > 3) {
-    return {
-      isSpam: true,
-      reason: `Too many links in message (${linkCount})`,
-    };
+    return { isSpam: true, reason: `Too many links in message (${linkCount})` };
   }
 
-  // Check 3: Spam keywords in message
   if (hasSpamKeywords(message)) {
-    return {
-      isSpam: true,
-      reason: "Spam keywords detected",
-    };
+    return { isSpam: true, reason: "Spam keywords detected" };
   }
 
-  // Check 4: All-caps message (bots often do this)
   const messageWords = message.replace(/\s+/g, "");
   const capsRatio =
     messageWords.length > 0
-      ? (message.match(/[A-Z]/g) || []).length /
-        messageWords.length
+      ? (message.match(/[A-Z]/g) || []).length / messageWords.length
       : 0;
+
   if (capsRatio > 0.7 && messageWords.length > 20) {
-    return {
-      isSpam: true,
-      reason: "Excessive uppercase (bot pattern)",
-    };
+    return { isSpam: true, reason: "Excessive uppercase (bot pattern)" };
   }
 
-  // Check 5: DNS MX record verification
   const mxValid = await verifyDomainMX(domain);
   if (!mxValid) {
-    return {
-      isSpam: true,
-      reason: "Email domain has no valid MX records",
-    };
+    return { isSpam: true, reason: "Email domain has no valid MX records" };
   }
 
-  // Passed all checks!
-  return {
-    isSpam: false,
-    reason: "Valid enquiry",
-  };
+  return { isSpam: false, reason: "Valid enquiry" };
 }
 
 // =====================================
@@ -262,62 +273,41 @@ const createContactEnquiry = async (req, res) => {
     }
 
     const fullName = cleanText(req.body.fullName);
-    const workEmail = cleanText(
-      req.body.workEmail
-    ).toLowerCase();
+    const workEmail = cleanText(req.body.workEmail).toLowerCase();
     const company = cleanText(req.body.company);
     const phone = cleanText(req.body.phone);
     const service = cleanText(req.body.service);
     const message = cleanText(req.body.message);
-    const preferredContactMethod = cleanText(
-      req.body.preferredContactMethod
-    );
-    const privacyConsent =
-      req.body.privacyConsent === true;
+    const preferredContactMethod = cleanText(req.body.preferredContactMethod);
+    const privacyConsent = req.body.privacyConsent === true;
 
-    // =====================================
-    // Honeypot (Existing Layer 1)
-    // =====================================
-
+    // Honeypot
     if (cleanText(req.body.website)) {
       return res.status(201).json({
         success: true,
-        message:
-          "Thank you. Your enquiry has been received.",
+        message: "Thank you. Your enquiry has been received.",
       });
     }
 
-    // =====================================
     // Required fields
-    // =====================================
-
     if (!fullName || !workEmail || !message) {
       return res.status(400).json({
         success: false,
-        message:
-          "Full name, work email, and message are required.",
+        message: "Full name, work email, and message are required.",
       });
     }
 
-    if (
-      fullName.length < 2 ||
-      fullName.length > 100
-    ) {
+    if (fullName.length < 2 || fullName.length > 100) {
       return res.status(400).json({
         success: false,
-        message:
-          "Full name must be between 2 and 100 characters.",
+        message: "Full name must be between 2 and 100 characters.",
       });
     }
 
-    if (
-      workEmail.length > 150 ||
-      !emailPattern.test(workEmail)
-    ) {
+    if (workEmail.length > 150 || !emailPattern.test(workEmail)) {
       return res.status(400).json({
         success: false,
-        message:
-          "Please provide a valid email address.",
+        message: "Please provide a valid email address.",
       });
     }
 
@@ -335,50 +325,31 @@ const createContactEnquiry = async (req, res) => {
       });
     }
 
-    if (
-      service &&
-      !allowedServices.includes(service)
-    ) {
+    if (service && !allowedServices.includes(service)) {
       return res.status(400).json({
         success: false,
-        message:
-          "Please select a valid service.",
+        message: "Please select a valid service.",
       });
     }
 
-    if (
-      message.length < 10 ||
-      message.length > 3000
-    ) {
+    if (message.length < 10 || message.length > 3000) {
       return res.status(400).json({
         success: false,
-        message:
-          "Message must be between 10 and 3000 characters.",
+        message: "Message must be between 10 and 3000 characters.",
       });
     }
 
-    if (
-      !allowedContactMethods.includes(
-        preferredContactMethod
-      )
-    ) {
+    if (!allowedContactMethods.includes(preferredContactMethod)) {
       return res.status(400).json({
         success: false,
-        message:
-          "Please select a valid contact method.",
+        message: "Please select a valid contact method.",
       });
     }
 
-    if (
-      ["phone", "whatsapp"].includes(
-        preferredContactMethod
-      ) &&
-      !phone
-    ) {
+    if (["phone", "whatsapp"].includes(preferredContactMethod) && !phone) {
       return res.status(400).json({
         success: false,
-        message:
-          "A phone number is required for phone or WhatsApp contact.",
+        message: "A phone number is required for phone or WhatsApp contact.",
       });
     }
 
@@ -390,30 +361,20 @@ const createContactEnquiry = async (req, res) => {
       });
     }
 
-    // =====================================
-    // SPAM DETECTION (New Layer)
-    //
-    // Runs AFTER all valid field checks pass.
-    // Checks: disposable email, link count,
-    // spam keywords, ALL-CAPS pattern, and
-    // DNS MX record verification.
-    // =====================================
+    // Human check (skipped when TURNSTILE_SECRET_KEY is not set)
+    const human = await verifyTurnstile(req.body.turnstileToken, req.ip);
 
-    const spamCheck = await detectSpam(
-      fullName,
-      workEmail,
-      message,
-      company,
-      phone
-    );
+    if (!human.ok) {
+      console.log(`[TURNSTILE FAILED] ${human.reason}`);
+      return res.status(400).json({
+        success: false,
+        message:
+          "The security check could not be completed. Please try again, or email info@cyberxsoft.net.",
+      });
+    }
 
-    // =====================================
-    // SAVE TO DATABASE
-    //
-    // Both real AND spam are stored so
-    // you can review them in Atlas.
-    // The isSpam flag tells them apart.
-    // =====================================
+    // Spam labelling (never blocks the email)
+    const spamCheck = await detectSpam(fullName, workEmail, message);
 
     const enquiry = await ContactEnquiry.create({
       fullName,
@@ -425,63 +386,37 @@ const createContactEnquiry = async (req, res) => {
       preferredContactMethod,
       privacyConsent: true,
       privacyConsentAt: new Date(),
-
-      // New spam tracking fields
       isSpam: spamCheck.isSpam,
       spamReason: spamCheck.reason,
-      emailStatus: spamCheck.isSpam
-        ? "skipped"
-        : "pending",
+      emailStatus: "pending",
     });
 
-    // =====================================
-    // EMAIL DISPATCH
-    //
-    // ONLY real enquiries trigger an email
-    // to the company inbox.
-    // Spam is SILENTLY dropped from email
-    // but still stored in MongoDB.
-    // =====================================
-
-    if (!spamCheck.isSpam) {
-      sendEnquiryEmails(enquiry)
-        .then((result) =>
-          ContactEnquiry.updateOne(
-            { _id: enquiry._id },
-            {
-              emailStatus: result.status,
-              emailError: (result.error || "").slice(
-                0,
-                300,
-              ),
-            },
-          ),
+    // EVERY enquiry is emailed to the team. A suspicious one is tagged so
+    // it can be checked, but it is never silently dropped.
+    sendEnquiryEmails(enquiry, {
+      possibleSpam: spamCheck.isSpam,
+      spamReason: spamCheck.reason,
+    })
+      .then((result) =>
+        ContactEnquiry.updateOne(
+          { _id: enquiry._id },
+          {
+            emailStatus: result.status,
+            emailError: (result.error || "").slice(0, 300),
+          }
         )
-        .then(() => undefined)
-        .catch((mailError) => {
-          console.error(
-            "Contact email error:",
-            mailError.message,
-          );
-        });
-    } else {
+      )
+      .then(() => undefined)
+      .catch((mailError) => {
+        console.error("Contact email error:", mailError.message);
+      });
+
+    if (spamCheck.isSpam) {
+      // Log the id and reason only, never the visitor's email or message.
       console.log(
-        `[SPAM BLOCKED] ${
-          spamCheck.reason
-        } | From: ${workEmail} | Message preview: "${message.slice(
-          0,
-          80,
-        )}..."`,
+        `[POSSIBLE SPAM] id=${enquiry._id} reason=${spamCheck.reason}`
       );
     }
-
-    // =====================================
-    // RESPONSE
-    //
-    // BOTH real and spam receive the same
-    // "Thank you" message so bots/spammers
-    // never know they were filtered.
-    // =====================================
 
     return res.status(201).json({
       success: true,
@@ -497,20 +432,15 @@ const createContactEnquiry = async (req, res) => {
     if (error.name === "ValidationError") {
       return res.status(400).json({
         success: false,
-        message:
-          "Please check the submitted information.",
+        message: "Please check the submitted information.",
       });
     }
 
-    console.error(
-      "Contact enquiry error:",
-      error.message,
-    );
+    console.error("Contact enquiry error:", error.message);
 
     return res.status(500).json({
       success: false,
-      message:
-        "Something went wrong while submitting the enquiry.",
+      message: "Something went wrong while submitting the enquiry.",
     });
   }
 };
