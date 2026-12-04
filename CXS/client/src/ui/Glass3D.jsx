@@ -3,6 +3,21 @@ import { useInView, useReducedMotion } from "motion/react";
 
 const FloatingGlass = lazy(() => import("./FloatingGlass"));
 
+/* The 3D layer is skipped on phones, data-saver mode and low-power devices */
+const MIN_3D_WIDTH = 768;
+const MIN_3D_CORES = 5; // 4 cores or fewer: skip
+
+function deviceCanRun3D() {
+  if (typeof window === "undefined") return false;
+  if (window.innerWidth < MIN_3D_WIDTH) return false;
+
+  const nav = window.navigator;
+  if (nav.connection && nav.connection.saveData) return false;
+  if (nav.hardwareConcurrency && nav.hardwareConcurrency < MIN_3D_CORES) return false;
+
+  return true;
+}
+
 function hasWebGL() {
   try {
     const canvas = document.createElement("canvas");
@@ -14,14 +29,17 @@ function hasWebGL() {
 
 /**
  * Lazy-loaded WebGL layer. Mounts once near the viewport, is skipped
- * entirely for reduced-motion users or when WebGL is unavailable.
+ * entirely for reduced-motion users, small or low-power devices, or when
+ * WebGL is unavailable.
  * The parent should be position: relative and carry data-scene-root.
  */
 export default function Glass3D({ preset = "hero", intensity = 1, className = "", delay = 0 }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
   const near = useInView(ref, { margin: "300px", once: true });
-  const [supported] = useState(() => (typeof document === "undefined" ? false : hasWebGL()));
+  const [supported] = useState(() =>
+    typeof document === "undefined" ? false : deviceCanRun3D() && hasWebGL(),
+  );
   const [ready, setReady] = useState(delay <= 0);
 
   // Building the scene (environment map, physical-material shaders) occupies the
