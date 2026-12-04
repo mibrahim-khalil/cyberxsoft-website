@@ -1,5 +1,6 @@
 /* Insight cards (links) and article pages */
 
+
 .insight__link {
   display: flex;
   flex: 1;
@@ -9,10 +10,12 @@
   text-decoration: none;
 }
 
+
 .article {
   max-width: 760px;
   margin-inline: auto;
 }
+
 
 .article__meta {
   display: flex;
@@ -26,6 +29,7 @@
   color: var(--fg-3);
 }
 
+
 .article__meta strong {
   font-size: 0.72rem;
   font-weight: 600;
@@ -34,21 +38,25 @@
   color: var(--accent);
 }
 
+
 .article p {
   margin-top: 18px;
   font-size: 1.06rem;
   line-height: 1.75;
 }
 
-.article h3 {
+
+.article h2 {
   margin-top: 44px;
   font-size: clamp(1.3rem, 2vw, 1.6rem);
   line-height: 1.2;
 }
 
-.article h3 + p {
+
+.article h2 + p {
   margin-top: 14px;
 }
+
 
 .article ul,
 .article ol {
@@ -58,13 +66,16 @@
   padding-left: 1.4em;
 }
 
+
 .article ul {
   list-style: disc;
 }
 
+
 .article ol {
   list-style: decimal;
 }
+
 
 .article li {
   padding-left: 4px;
@@ -72,12 +83,21 @@
   line-height: 1.7;
 }
 
+
 .article__table {
   margin-top: 24px;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
 }
+
+
+/* Keyboard users can focus the table to scroll it sideways */
+.article__table:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 
 .article__table table {
   width: 100%;
@@ -87,6 +107,7 @@
   line-height: 1.5;
 }
 
+
 .article__table th,
 .article__table td {
   padding: 12px 16px;
@@ -95,18 +116,22 @@
   border-bottom: 1px solid var(--line);
 }
 
+
 .article__table thead th {
   font-weight: 600;
   background: rgba(13, 36, 81, 0.06);
 }
 
+
 .article__table tbody tr:last-child td {
   border-bottom: 0;
 }
 
+
 .article__table tbody td:first-child {
   font-weight: 600;
 }
+
 
 .article__cta {
   display: grid;
@@ -119,9 +144,11 @@
   background: rgba(13, 36, 81, 0.05);
 }
 
+
 .article__cta p {
   margin: 0;
 }
+
 
 .article__back {
   display: inline-block;
@@ -130,6 +157,7 @@
   font-weight: 600;
   color: var(--accent);
 }
+
 
 .article__loading {
   min-height: 40vh;
