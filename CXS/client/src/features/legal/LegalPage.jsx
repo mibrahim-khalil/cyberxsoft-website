@@ -65,7 +65,7 @@ export default function LegalPage({ legalSlug }) {
           </nav>
 
           <div className="legal__content">
-            <p className="legal__updated">Last updated: {page.updated}</p>
+            {page.updated && <p className="legal__updated">Last updated: {page.updated}</p>}
             <p className="legal__intro t-lead">{page.intro}</p>
 
             {page.sections.map((section, index) => (
