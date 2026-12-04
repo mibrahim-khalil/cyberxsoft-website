@@ -5,13 +5,18 @@
  *   1. a notification to the CyberX Soft team (Reply-To = the visitor)
  *   2. an optional acknowledgement to the visitor
  *
+ * Enquiries the spam check flagged are still delivered to the team, tagged
+ * "[Possible spam: reason]" in the subject, and get no automatic reply.
+ *
  * Everything is configured through environment variables, so any SMTP
  * provider works (Contabo mail, Google Workspace, Zoho, cPanel, SendGrid…).
  * If SMTP is not configured the functions return { status: "skipped" } and
  * the enquiry is still stored — email can never break the contact form.
  */
 
+
 const nodemailer = require("nodemailer");
+
 
 const serviceLabels = {
   "brand-strategy-digital-growth": "Brand Strategy & Digital Growth",
@@ -22,6 +27,7 @@ const serviceLabels = {
   "not-sure-yet": "Not sure yet",
 };
 
+
 const contactMethodLabels = {
   "": "No preference",
   email: "Email",
@@ -29,15 +35,19 @@ const contactMethodLabels = {
   whatsapp: "WhatsApp",
 };
 
+
 /* ---------- configuration ---------- */
+
 
 const isTrue = (value, fallback = false) => {
   if (value === undefined || value === "") return fallback;
   return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
 };
 
+
 const getConfig = () => {
   const port = Number(process.env.SMTP_PORT) || 465;
+
 
   return {
     host: process.env.SMTP_HOST,
@@ -58,19 +68,24 @@ const getConfig = () => {
   };
 };
 
+
 const isMailConfigured = () => {
   const config = getConfig();
   return Boolean(config.host && config.from && config.to.length > 0);
 };
 
+
 let cachedTransporter = null;
 let cachedKey = "";
+
 
 const getTransporter = () => {
   const config = getConfig();
   const key = [config.host, config.port, config.secure, config.user].join("|");
 
+
   if (cachedTransporter && key === cachedKey) return cachedTransporter;
+
 
   cachedTransporter = nodemailer.createTransport({
     host: config.host,
@@ -85,10 +100,13 @@ const getTransporter = () => {
   });
   cachedKey = key;
 
+
   return cachedTransporter;
 };
 
+
 /* ---------- helpers ---------- */
+
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -98,10 +116,13 @@ const escapeHtml = (value) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+
 // Remove CR/LF so visitor input can never inject mail headers.
 const oneLine = (value) => String(value ?? "").replace(/[\r\n]+/g, " ").trim();
 
+
 const nl2br = (value) => escapeHtml(value).replace(/\r?\n/g, "<br>");
+
 
 const formatDate = (date) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -109,6 +130,7 @@ const formatDate = (date) =>
     timeStyle: "short",
     timeZone: "Asia/Karachi",
   }).format(date || new Date());
+
 
 const shell = (title, inner) => `<!doctype html>
 <html>
@@ -134,22 +156,46 @@ const shell = (title, inner) => `<!doctype html>
   </body>
 </html>`;
 
+
 const row = (label, value) => `
   <tr>
     <td style="padding:10px 0;width:170px;vertical-align:top;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6b7a96;border-bottom:1px solid #e4eaf3;">${escapeHtml(label)}</td>
     <td style="padding:10px 0;vertical-align:top;border-bottom:1px solid #e4eaf3;">${value}</td>
   </tr>`;
 
+
 /* ---------- message builders ---------- */
 
-const buildNotification = (enquiry, config) => {
+
+/**
+ * flags = { possibleSpam?: boolean, spamReason?: string }
+ * Flagged enquiries are tagged in the subject and in the body.
+ */
+const buildNotification = (enquiry, config, flags = {}) => {
   const service = serviceLabels[enquiry.service] || "Not specified";
   const method = contactMethodLabels[enquiry.preferredContactMethod] ?? "No preference";
-  const subject = oneLine(`New website enquiry — ${enquiry.fullName} (${service})`);
+
+
+  const flagged = Boolean(flags.possibleSpam);
+  const reason = oneLine(flags.spamReason || "");
+  const tag = flagged ? `[Possible spam${reason ? `: ${reason}` : ""}] ` : "";
+
+
+  const subject = oneLine(`${tag}New website enquiry — ${enquiry.fullName} (${service})`);
+
+
+  const banner = flagged
+    ? `<div style="margin:0 0 22px;padding:14px 16px;background:#fff4d6;border:1px solid #f0c75e;border-radius:8px;font-size:14px;color:#5c4300;">
+        <strong>Possible spam.</strong> The automatic check flagged this enquiry${reason ? ` (${escapeHtml(reason)})` : ""}.
+        Please review it before replying. No automatic acknowledgement was sent to the sender.
+      </div>`
+    : "";
+
 
   const html = shell(
     "New website enquiry",
     `
+    ${banner}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       ${row("Name", escapeHtml(enquiry.fullName))}
       ${row("Work email", `<a href="mailto:${escapeHtml(enquiry.workEmail)}" style="color:#1b7fd0;">${escapeHtml(enquiry.workEmail)}</a>`)}
@@ -167,7 +213,15 @@ const buildNotification = (enquiry, config) => {
     </p>`,
   );
 
+
   const text = [
+    ...(flagged
+      ? [
+          `POSSIBLE SPAM${reason ? ` (${reason})` : ""} - please review before replying.`,
+          "No automatic acknowledgement was sent to the sender.",
+          "",
+        ]
+      : []),
     "New website enquiry",
     "",
     `Name: ${enquiry.fullName}`,
@@ -184,6 +238,7 @@ const buildNotification = (enquiry, config) => {
     "Reply to this email to answer the sender directly.",
   ].join("\n");
 
+
   return {
     from: config.from,
     to: config.to,
@@ -194,9 +249,11 @@ const buildNotification = (enquiry, config) => {
   };
 };
 
+
 const buildAutoReply = (enquiry, config) => {
   const firstName = oneLine(enquiry.fullName).split(" ")[0] || "there";
   const subject = "We have received your enquiry — CyberX Soft";
+
 
   const html = shell(
     "Thank you for contacting CyberX Soft",
@@ -208,6 +265,7 @@ const buildAutoReply = (enquiry, config) => {
     <p style="margin:24px 0 0;">If you would like to add anything, simply reply to this email.</p>
     <p style="margin:24px 0 0;">Kind regards,<br><strong>CyberX Soft</strong></p>`,
   );
+
 
   const text = [
     `Dear ${firstName},`,
@@ -223,6 +281,7 @@ const buildAutoReply = (enquiry, config) => {
     "CyberX Soft",
   ].join("\n");
 
+
   return {
     from: config.from,
     to: enquiry.workEmail,
@@ -235,28 +294,41 @@ const buildAutoReply = (enquiry, config) => {
   };
 };
 
+
 /* ---------- public API ---------- */
+
 
 /**
  * Sends the team notification and (optionally) the visitor acknowledgement.
+ * options = { possibleSpam?: boolean, spamReason?: string }
+ * Flagged enquiries reach the team but get no acknowledgement.
  * Never throws. Resolves to { status: "sent" | "partial" | "failed" | "skipped", error? }.
  */
-const sendEnquiryEmails = async (enquiry) => {
+const sendEnquiryEmails = async (enquiry, options = {}) => {
   if (!isMailConfigured()) {
     return { status: "skipped", error: "SMTP is not configured." };
   }
 
+
   const config = getConfig();
   const transporter = getTransporter();
+  const flags = {
+    possibleSpam: Boolean(options.possibleSpam),
+    spamReason: options.spamReason || "",
+  };
+
 
   // The team notification is the one that matters.
   try {
-    await transporter.sendMail(buildNotification(enquiry, config));
+    await transporter.sendMail(buildNotification(enquiry, config, flags));
   } catch (error) {
     return { status: "failed", error: error.message };
   }
 
-  if (!config.autoReply) return { status: "sent" };
+
+  // No automatic reply to anything the spam check flagged.
+  if (!config.autoReply || flags.possibleSpam) return { status: "sent" };
+
 
   try {
     await transporter.sendMail(buildAutoReply(enquiry, config));
@@ -267,6 +339,7 @@ const sendEnquiryEmails = async (enquiry) => {
   }
 };
 
+
 /** Verifies SMTP credentials (used by scripts/test-mail.js). */
 const verifyMailConnection = async () => {
   if (!isMailConfigured()) {
@@ -274,6 +347,7 @@ const verifyMailConnection = async () => {
   }
   await getTransporter().verify();
 };
+
 
 module.exports = {
   sendEnquiryEmails,
